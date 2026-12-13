@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ATHENS 2100: Vampire City</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080b18;color:#f4f4ff;font-family:system-ui,Arial;display:grid;place-items:center;min-height:100vh}
+#wrap{width:min(100vw,1100px);padding:12px}h1{font-size:clamp(20px,4vw,34px);margin:4px 0 8px;color:#a8e7ff}#help{font-size:14px;color:#d4d7ef;margin:0 0 10px}
+canvas{display:block;width:100%;aspect-ratio:16/9;background:#101a31;border:2px solid #536a9a;border-radius:12px;box-shadow:0 0 35px #273c72}
+#status{margin-top:8px;color:#d4d7ef;font-size:14px}
+</style>
+</head>
+<body><main id="wrap">
+<h1>ATHENS 2100: VAMPIRE CITY</h1>
+<p id="help">Move: WASD / arrows · Magic: Space · Enter/exit car: E · Restart: R</p>
+<canvas id="game" width="960" height="540" aria-label="Futuristic Athens game"></canvas>
+<div id="status">Find the glowing car. Shadow is following you!</div>
+</main>
+<script>
+(() => {
+const c=document.getElementById('game'),ctx=c.getContext('2d'),status=document.getElementById('status');
+const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase()))e.preventDefault();});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+const world={w:1800,h:1200};
+let player,shadow,car,magic=[],tick=0,driving=false;
+function reset(){player={x:390,y:330,r:15,speed:3.1};shadow={x:350,y:370};car={x:650,y:390,w:76,h:38};magic=[];driving=false;}
+reset();
+function rect(x,y,w,h,col){ctx.fillStyle=col;ctx.fillRect(x,y,w,h)}
+function circle(x,y,r,col){ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}
+function draw(){
+tick++;let camX=Math.max(0,Math.min(world.w-c.width,player.x-c.width/2)),camY=Math.max(0,Math.min(world.h-c.height,player.y-c.height/2));
+ctx.save();ctx.translate(-camX,-camY);
+rect(0,0,world.w,world.h,'#111a30');
+// roads
+for(let x=120;x<world.w;x+=360){rect(x,0,100,world.h,'#26334a');for(let y=0;y<world.h;y+=70)rect(x+48,y,4,34,'#a8b8c8')}
+for(let y=120;y<world.h;y+=330){rect(0,y,world.w,86,'#26334a');for(let x=0;x<world.w;x+=70)rect(x,y+41,34,4,'#a8b8c8')}
+// city blocks and neon windows
+for(let x=20;x<world.w;x+=180)for(let y=20;y<world.h;y+=165){if((x+y)%3!==0){rect(x,y,105,90,'#263957');rect(x+8,y+8,89,74,'#31496c');for(let wx=x+16;wx<x+90;wx+=24)for(let wy=y+18;wy<y+70;wy+=24)rect(wx,wy,9,10,'#72d9ed')}}
+ // Acropolis landmark
+rect(1320,120,280,150,'#4c4660');rect(1350,90,220,35,'#c7a86c');for(let x=1360;x<1570;x+=38)rect(x,125,13,110,'#ead6a4');ctx.fillStyle='#ffe2a0';ctx.font='bold 22px system-ui';ctx.fillText('ACROPOLIS 2100',1330,75);
+ // Syntagma square
+rect(900,760,270,190,'#43566a');ctx.fillStyle='#b9e9ff';ctx.font='bold 24px system-ui';ctx.fillText('SYNTAGMA',940,740);
+ // car
+ctx.save();ctx.translate(car.x,car.y);rect(-car.w/2,-car.h/2,car.w,car.h,'#ffb34e');rect(-18,-13,36,26,'#18243d');circle(-23,-20,7,'#111');circle(23,-20,7,'#111');circle(-23,20,7,'#111');circle(23,20,7,'#111');ctx.restore();
+ // magic
+magic=magic.filter(m=>m.life-->0);for(const m of magic){circle(m.x,m.y,10+m.life*.3,'#b86cff');circle(m.x,m.y,4,'#fff2ff')}
+ // Shadow dog
+circle(shadow.x,shadow.y,13,'#171321');circle(shadow.x+10,shadow.y-7,8,'#171321');circle(shadow.x+12,shadow.y-12,4,'#171321');circle(shadow.x+12,shadow.y-7,2,'#ffb5dc');
+ // player
+circle(player.x,player.y,player.r,'#d7e8ff');circle(player.x,player.y-18,11,'#e7c4c9');rect(player.x-12,player.y-3,24,18,'#8e4de0');circle(player.x-4,player.y-20,2,'#ff3e78');circle(player.x+4,player.y-20,2,'#ff3e78');
+ctx.restore();
+ctx.fillStyle='#fff';ctx.font='16px system-ui';ctx.fillText(driving?'🚗 Driving! Press E to leave':'🧛 Explore Athens and find the car',18,28);
+}
+function update(){
+let dx=0,dy=0;if(keys.a||keys.arrowleft)dx--;if(keys.d||keys.arrowright)dx++;if(keys.w||keys.arrowup)dy--;if(keys.s||keys.arrowdown)dy++;
+const speed=driving?5:player.speed;if(dx||dy){let l=Math.hypot(dx,dy);player.x+=dx/l*speed;player.y+=dy/l*speed;}
+player.x=Math.max(20,Math.min(world.w-20,player.x));player.y=Math.max(20,Math.min(world.h-20,player.y));
+if(!driving){let sx=player.x-shadow.x,sy=player.y-shadow.y,dist=Math.hypot(sx,sy);if(dist>35){shadow.x+=sx/dist*2.5;shadow.y+=sy/dist*2.5;}}
+else {car.x=player.x;car.y=player.y;shadow.x+=(player.x-55-shadow.x)*.08;shadow.y+=(player.y+35-shadow.y)*.08;}
+if(keys.e){keys.e=false;if(Math.hypot(player.x-car.x,player.y-car.y)<85){driving=!driving;status.textContent=driving?'You are driving! Explore the city.':'You left the car. Shadow is with you!';}}
+if(keys[' ']){keys[' ']=false;magic.push({x:player.x+Math.cos(tick/8)*35,y:player.y-22,life:32});status.textContent='✨ Vampire magic!';}
+if(keys.r){keys.r=false;reset();status.textContent='New adventure!';}
+draw();requestAnimationFrame(update);
+}
+update();
+})();
+</script></body></html>
